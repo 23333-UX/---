@@ -1,0 +1,1559 @@
+{% extends "base.html" %}
+
+{% block title %}WakeUp课表 - 我的课表{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<style>
+    /* 全局重置 */
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Microsoft Yahei", sans-serif;
+    }
+    body {
+        background-color: #f5f7fa;
+    }
+
+    /* 顶部导航 */
+    .header {
+        background-color: white;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        padding: 15px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .header .logo {
+        font-size: 20px;
+        font-weight: bold;
+        color: #4285F4;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .header .user-bar {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+    .header .btn {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        transition: background 0.2s;
+        width: auto;
+    }
+    .header .add-btn {
+        background-color: #4285F4;
+        color: white;
+    }
+    .header .add-btn:hover {
+        background-color: #3367d6;
+    }
+    .header .task-btn {
+        background-color: #FBBC05;
+        color: white;
+    }
+    .header .task-btn:hover {
+        background-color: #f9a825;
+    }
+    .header .logout-btn {
+        background-color: #ea4335;
+        color: white;
+    }
+    .header .logout-btn:hover {
+        background-color: #d93025;
+    }
+    .header .semester-btn {
+        background-color: #9C27B0;
+        color: white;
+    }
+    .header .semester-btn:hover {
+        background-color: #7b1fa2;
+    }
+    .header .schedule-type-btn {
+        background-color: #34A853;
+        color: white;
+    }
+    .header .schedule-type-btn:hover {
+        background-color: #2c8641;
+    }
+
+    /* 周切换 */
+    .week-control {
+        padding: 15px 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background-color: white;
+        margin: 10px 20px;
+        border-radius: 6px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    .week-control .btn {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 4px;
+        background-color: #4285F4;
+        color: white;
+        cursor: pointer;
+        font-size: 14px;
+        width: auto;
+    }
+    .week-control .btn:hover {
+        background-color: #3367d6;
+    }
+    .week-control .today-btn {
+        background-color: #34A853;
+    }
+    .week-control .today-btn:hover {
+        background-color: #2c8641;
+    }
+    .week-control .week-text {
+        font-size: 16px;
+        font-weight: 600;
+        color: #333;
+    }
+
+    /* 课表容器 */
+    .schedule-wrap {
+        margin: 0 20px 20px;
+        overflow-x: auto;
+    }
+    .schedule-grid {
+        display: grid;
+        grid-template-columns: 120px repeat(7, 1fr);
+        grid-template-rows: 40px repeat(12, 60px);
+        min-width: 1000px;
+        background-color: white;
+        border-radius: 6px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        position: relative;
+        border: 1px solid #e0e0e0;
+    }
+
+    /* 网格表头 */
+    .grid-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e0e0e0;
+        font-weight: 600;
+        background-color: #f5f5f5;
+    }
+    .grid-header.weekday {
+        background-color: #4285F4;
+        color: white;
+        flex-direction: column;
+        padding: 2px;
+        position: relative;
+    }
+    /* 今天日期标记 */
+    .grid-header.weekday.today {
+        background-color: #34A853;
+        border: 2px solid #FFD700;
+    }
+    .grid-header.weekday.today::after {
+        content: "今天";
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        font-size: 10px;
+        background-color: #FFD700;
+        color: #333;
+        padding: 1px 3px;
+        border-radius: 2px;
+    }
+    .grid-header.weekday .date {
+        font-size: 12px;
+        font-weight: normal;
+    }
+    .grid-header.section {
+        font-size: 12px;
+        color: #666;
+        flex-direction: column;
+        padding: 2px;
+    }
+    .grid-header.section .time {
+        font-size: 10px;
+        color: #999;
+        margin-top: 2px;
+    }
+
+    /* 课程块 */
+    .course-block {
+        position: absolute;
+        border-radius: 4px;
+        padding: 5px;
+        color: white;
+        font-size: 14px;
+        overflow: hidden;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        z-index: 10;
+        transition: all 0.2s;
+        border: 1px solid rgba(255,255,255,0.2);
+        box-sizing: border-box;
+    }
+    .course-block .name {
+        font-weight: bold;
+        margin-bottom: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .course-block .info {
+        font-size: 12px;
+        opacity: 0.9;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .course-block:hover {
+        transform: scale(1.02);
+        z-index: 15;
+    }
+    .course-block.current {
+        filter: brightness(0.8);
+        border: 2px solid #FFD700;
+        box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+    }
+
+    /* 弹窗样式 */
+    .modal-mask {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 100;
+        display: none;
+    }
+    .modal {
+        background-color: white;
+        width: 90%;
+        max-width: 500px;
+        border-radius: 6px;
+        padding: 20px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+        transform: scale(0.95);
+        opacity: 0;
+        transition: all 0.2s;
+        position: relative;
+    }
+    .modal-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 24px;
+        height: 24px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 18px;
+        color: #999;
+    }
+    .modal-close:hover {
+        color: #ea4335;
+    }
+    .modal.show {
+        transform: scale(1);
+        opacity: 1;
+    }
+    .modal-title {
+        font-size: 18px;
+        font-weight: bold;
+        color: #4285F4;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    .form-group {
+        margin-bottom: 15px;
+    }
+    .form-group label {
+        display: block;
+        font-size: 14px;
+        color: #666;
+        margin-bottom: 5px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    .form-group textarea {
+        resize: vertical;
+        min-height: 60px;
+    }
+    .btn-group {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .btn-group .btn {
+        flex: 1;
+        padding: 8px 0;
+        border: none;
+        border-radius: 4px;
+        font-size: 14px;
+        cursor: pointer;
+        width: auto;
+    }
+    .btn-group .cancel-btn {
+        background-color: #f5f5f5;
+        color: #333;
+    }
+    .btn-group .submit-btn {
+        background-color: #4285F4;
+        color: white;
+    }
+
+    /* 作业列表 */
+    .homework-list {
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        padding: 10px;
+        margin-bottom: 15px;
+    }
+    .homework-item {
+        padding: 8px;
+        border-bottom: 1px solid #f5f5f5;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .homework-item:last-child {
+        border-bottom: none;
+    }
+    .homework-item.completed {
+        text-decoration: line-through;
+        color: #999;
+    }
+    .homework-item .info {
+        flex: 1;
+    }
+    .homework-item .info .course {
+        font-size: 12px;
+        color: #999;
+        margin-top: 2px;
+    }
+    .homework-item .info .deadline {
+        font-size: 12px;
+        color: #FBBC05;
+        margin-top: 2px;
+    }
+    .homework-item .ops {
+        display: flex;
+        gap: 8px;
+    }
+    .homework-item .ops button {
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 14px;
+        padding: 4px;
+    }
+    .homework-item .ops .edit {
+        color: #4285F4;
+    }
+    .homework-item .ops .edit:hover {
+        color: #3367d6;
+    }
+    .homework-item .ops .del {
+        color: #ea4335;
+    }
+    .homework-item .ops .del:hover {
+        color: #d93025;
+    }
+
+    /* 课程操作菜单 */
+    .course-menu {
+        position: absolute;
+        background-color: white;
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        z-index: 20;
+        min-width: 120px;
+    }
+    .course-menu button {
+        display: block;
+        width: 100%;
+        padding: 8px 12px;
+        text-align: left;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 14px;
+    }
+    .course-menu button:hover {
+        background-color: #f5f5f5;
+    }
+    .course-menu button.del {
+        color: #ea4335;
+    }
+
+    /* 作业总览弹窗 */
+    #all-homework-modal .modal {
+        max-width: 700px;
+    }
+    #all-homework-modal .homework-list {
+        max-height: 400px;
+    }
+    .add-task-btn {
+        margin-bottom: 15px;
+        padding: 8px 16px;
+        border: none;
+        border-radius: 4px;
+        background-color: #FBBC05;
+        color: white;
+        cursor: pointer;
+        font-size: 14px;
+        width: auto;
+    }
+    .add-task-btn:hover {
+        background-color: #f9a825;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
+<!-- 顶部导航栏 -->
+<header class="header">
+    <div class="logo">
+        <i class="fa fa-calendar-check-o"></i>
+        <span>WakeUp课表</span>
+    </div>
+    <div class="user-bar">
+        <span>欢迎，{{ username }}</span>
+        <button class="btn add-btn" id="add-course-btn">
+            <i class="fa fa-plus"></i> 添加课程
+        </button>
+        <button class="btn task-btn" id="all-homework-btn">
+            <i class="fa fa-tasks"></i> 作业/任务总览
+        </button>
+        <button class="btn semester-btn" id="semester-setting-btn">
+            <i class="fa fa-calendar"></i> 学期设置
+        </button>
+        <button class="btn schedule-type-btn" id="schedule-type-btn">
+            <i class="fa fa-clock-o"></i> 作息设置
+        </button>
+        <a href="{{ url_for('logout') }}">
+            <button class="btn logout-btn">
+                <i class="fa fa-sign-out"></i> 退出
+            </button>
+        </a>
+    </div>
+</header>
+
+<!-- 周切换控件 -->
+<div class="week-control">
+    <button class="btn" id="prev-week">
+        <i class="fa fa-chevron-left"></i> 上一周
+    </button>
+    <span class="week-text" id="current-week-text">第{{ current_week }}周</span>
+    <button class="btn" id="next-week">
+        下一周 <i class="fa fa-chevron-right"></i>
+    </button>
+    <button class="btn today-btn" id="today-week">
+        <i class="fa fa-home"></i> 本周
+    </button>
+</div>
+
+<!-- 课表容器 -->
+<div class="schedule-wrap">
+    <div class="schedule-grid" id="schedule-grid">
+        <!-- 表头：空列 + 周一到周日 -->
+        <div class="grid-header"></div>
+        <div class="grid-header weekday" id="weekday-1">
+            周一
+            <span class="date" id="date-1"></span>
+        </div>
+        <div class="grid-header weekday" id="weekday-2">
+            周二
+            <span class="date" id="date-2"></span>
+        </div>
+        <div class="grid-header weekday" id="weekday-3">
+            周三
+            <span class="date" id="date-3"></span>
+        </div>
+        <div class="grid-header weekday" id="weekday-4">
+            周四
+            <span class="date" id="date-4"></span>
+        </div>
+        <div class="grid-header weekday" id="weekday-5">
+            周五
+            <span class="date" id="date-5"></span>
+        </div>
+        <div class="grid-header weekday" id="weekday-6">
+            周六
+            <span class="date" id="date-6"></span>
+        </div>
+        <div class="grid-header weekday" id="weekday-7">
+            周日
+            <span class="date" id="date-7"></span>
+        </div>
+
+        <!-- 节次行（1-12节） -->
+        {% for i in range(1, 13) %}
+            <div class="grid-header section">
+                <span>{{ i }}节</span>
+                <span class="time" id="section-time-{{ i }}"></span>
+            </div>
+            {% for j in range(1, 8) %}
+                <div class="grid-cell" data-weekday="{{ j }}" data-section="{{ i }}"></div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+</div>
+
+<!-- 课程弹窗 -->
+<div class="modal-mask" id="course-modal">
+    <div class="modal" id="course-modal-content">
+        <button class="modal-close" onclick="closeModal('course-modal')">×</button>
+        <div class="modal-title" id="course-modal-title">添加课程</div>
+        <form id="course-form">
+            <input type="hidden" id="course-id">
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-book"></i> 课程名称
+                </label>
+                <input type="text" id="course_name" placeholder="请输入课程名称" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-calendar"></i> 星期
+                </label>
+                <select id="weekday" required>
+                    <option value="1">周一</option>
+                    <option value="2">周二</option>
+                    <option value="3">周三</option>
+                    <option value="4">周四</option>
+                    <option value="5">周五</option>
+                    <option value="6">周六</option>
+                    <option value="7">周日</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-list-ol"></i> 节次
+                </label>
+                <input type="text" id="section" placeholder="例：1 或 1-2" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-clock-o"></i> 课程时间
+                </label>
+                <input type="text" id="class_time" placeholder="例：08:00-09:40" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-calendar-check-o"></i> 周次范围
+                </label>
+                <input type="text" id="week_range" placeholder="例：1-16周（最大20周）" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-repeat"></i> 重复规则
+                </label>
+                <select id="repeat_type" required>
+                    <option value="weekly">每周</option>
+                    <option value="odd">单周</option>
+                    <option value="even">双周</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-map-marker"></i> 上课地点
+                </label>
+                <input type="text" id="location" placeholder="请输入上课地点" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-user"></i> 授课老师
+                </label>
+                <input type="text" id="teacher" placeholder="请输入授课老师" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-paint-brush"></i> 课程颜色
+                </label>
+                <input type="color" id="color" value="#4285F4">
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn cancel-btn" onclick="closeModal('course-modal')">取消</button>
+                <button type="submit" class="btn submit-btn">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 课程作业弹窗 -->
+<div class="modal-mask" id="homework-modal">
+    <div class="modal" id="homework-modal-content">
+        <button class="modal-close" onclick="closeModal('homework-modal')">×</button>
+        <div class="modal-title" id="homework-modal-title">作业管理</div>
+        <input type="hidden" id="homework-schedule-id">
+        <div class="homework-list" id="homework-list">
+            <div class="no-data">暂无作业</div>
+        </div>
+        <form id="homework-form">
+            <input type="hidden" id="homework-id">
+            <input type="hidden" id="homework-task-type" value="homework">
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-list"></i> 作业内容
+                </label>
+                <textarea id="homework-content" placeholder="请输入作业内容" required></textarea>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-clock-o"></i> 截止日期
+                </label>
+                <input type="datetime-local" id="homework-deadline" required>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn cancel-btn" onclick="closeModal('homework-modal')">取消</button>
+                <button type="submit" class="btn submit-btn">保存作业</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 作业/任务总览弹窗 -->
+<div class="modal-mask" id="all-homework-modal">
+    <div class="modal" id="all-homework-modal-content">
+        <button class="modal-close" onclick="closeModal('all-homework-modal')">×</button>
+        <div class="modal-title">作业/任务总览（按截止时间排序）</div>
+        <button class="add-task-btn" id="add-task-btn">
+            <i class="fa fa-plus"></i> 添加新任务/作业
+        </button>
+        <div class="homework-list" id="all-homework-list">
+            <div class="no-data">暂无作业/任务</div>
+        </div>
+
+        <!-- 新增/编辑任务表单 -->
+        <form id="task-form" style="display: none; margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px;">
+            <input type="hidden" id="task-id">
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-tag"></i> 类型
+                </label>
+                <select id="task-type" required>
+                    <option value="homework">课程作业</option>
+                    <option value="task">独立任务</option>
+                </select>
+            </div>
+            <div class="form-group" id="course-select-group">
+                <label>
+                    <i class="fa fa-book"></i> 所属课程
+                </label>
+                <select id="task-course-id">
+                    <option value="">请选择课程</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-list"></i> 内容
+                </label>
+                <textarea id="task-content" placeholder="请输入任务/作业内容" required></textarea>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-clock-o"></i> 截止日期
+                </label>
+                <input type="datetime-local" id="task-deadline" required>
+            </div>
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-check"></i> 完成状态
+                </label>
+                <select id="task-is-completed">
+                    <option value="false">未完成</option>
+                    <option value="true">已完成</option>
+                </select>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn cancel-btn" onclick="hideTaskForm()">取消</button>
+                <button type="submit" class="btn submit-btn">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 学期设置弹窗 -->
+<div class="modal-mask" id="semester-modal">
+    <div class="modal" id="semester-modal-content">
+        <button class="modal-close" onclick="closeModal('semester-modal')">×</button>
+        <div class="modal-title">学期设置</div>
+        <form id="semester-form">
+            <div class="form-group">
+                <label>
+                    <i class="fa fa-calendar"></i> 学期第一天
+                </label>
+                <input type="date" id="semester-start-date" required>
+                <small style="color: #666; margin-top: 5px; display: block;">
+                    每学期固定20周，周数将基于此日期计算
+                </small>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn cancel-btn" onclick="closeModal('semester-modal')">取消</button>
+                <button type="submit" class="btn submit-btn">保存设置</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 作息设置弹窗 -->
+<div class="modal-mask" id="schedule-type-modal">
+    <div class="modal" id="schedule-type-modal-content">
+        <button class="modal-close" onclick="closeModal('schedule-type-modal')">×</button>
+        <div class="modal-title">选择作息时间</div>
+        <div class="form-group" style="padding: 10px 0;">
+            <label style="display: block; margin: 10px 0;">
+                <input type="radio" name="schedule-type" value="spring" id="spring-schedule">
+                春季作息（下午14:30开始）
+            </label>
+            <label style="display: block;
+                    <!-- 接之前的代码 -->
+            <label style="display: block; margin: 10px 0;">
+                <input type="radio" name="schedule-type" value="winter" id="winter-schedule">
+                冬季作息（下午14:00开始）
+            </label>
+        </div>
+        <div class="btn-group">
+            <button type="button" class="btn cancel-btn" onclick="closeModal('schedule-type-modal')">取消</button>
+            <button type="button" class="btn submit-btn" onclick="saveScheduleType()">保存选择</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script>
+    // 全局CSRF Token
+    axios.defaults.headers.common['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
+
+    let currentWeek = {{ current_week }};
+    let allCourses = [];
+    let allHomeworks = [];
+    let semesterStartDate = null;
+    let sectionTimes = {}; // 新增：存储当前作息的节次时间
+    const MAX_WEEKS = 20; // 最大20周
+
+    // 辅助函数：max/min
+    function max(a, b) {
+        return a > b ? a : b;
+    }
+    function min(a, b) {
+        return a < b ? a : b;
+    }
+
+    // 页面加载完成初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        // 加载学期设置
+        loadSemesterSetting();
+
+        updateHeaderDates(currentWeek);
+        loadCourses(currentWeek);
+        loadAllCourses();
+
+        // 周切换事件（限制1-20周）
+        document.getElementById('prev-week').onclick = () => {
+            if (currentWeek > 1) {
+                currentWeek--;
+                updateWeekText();
+                updateHeaderDates(currentWeek);
+                loadCourses(currentWeek);
+            } else {
+                alert('已经是第1周，无法继续向前');
+            }
+        };
+        document.getElementById('next-week').onclick = () => {
+            if (currentWeek < MAX_WEEKS) {
+                currentWeek++;
+                updateWeekText();
+                updateHeaderDates(currentWeek);
+                loadCourses(currentWeek);
+            } else {
+                alert('每学期最多20周，无法继续向后');
+            }
+        };
+        document.getElementById('today-week').onclick = () => {
+            calculateCurrentWeek();
+            updateWeekText();
+            updateHeaderDates(currentWeek);
+            loadCourses(currentWeek);
+        };
+
+        // 添加课程按钮
+        document.getElementById('add-course-btn').onclick = () => {
+            resetCourseForm();
+            document.getElementById('course-modal-title').textContent = '添加课程';
+            openModal('course-modal');
+        };
+
+        // 作业总览按钮
+        document.getElementById('all-homework-btn').onclick = () => {
+            loadAllHomeworks(true);
+            openModal('all-homework-modal');
+            hideTaskForm();
+        };
+
+        // 学期设置按钮
+        document.getElementById('semester-setting-btn').onclick = () => {
+            openModal('semester-modal');
+        };
+
+        // 作息设置按钮
+        document.getElementById('schedule-type-btn').onclick = () => {
+            loadCurrentScheduleType();
+            openModal('schedule-type-modal');
+        };
+
+        // 添加新任务按钮
+        document.getElementById('add-task-btn').onclick = () => {
+            resetTaskForm();
+            document.getElementById('task-form').style.display = 'block';
+            document.getElementById('task-form').scrollIntoView({ behavior: 'smooth' });
+        };
+
+        // 表单提交事件
+        document.getElementById('course-form').onsubmit = (e) => {
+            e.preventDefault();
+            saveCourse();
+        };
+        document.getElementById('homework-form').onsubmit = (e) => {
+            e.preventDefault();
+            saveHomework();
+        };
+        document.getElementById('task-form').onsubmit = (e) => {
+            e.preventDefault();
+            saveTask();
+        };
+        document.getElementById('semester-form').onsubmit = (e) => {
+            e.preventDefault();
+            saveSemesterSetting();
+        };
+
+        // 任务类型切换
+        document.getElementById('task-type').onchange = function() {
+            const courseGroup = document.getElementById('course-select-group');
+            if (this.value === 'homework') {
+                courseGroup.style.display = 'block';
+                document.getElementById('task-course-id').required = true;
+            } else {
+                courseGroup.style.display = 'none';
+                document.getElementById('task-course-id').required = false;
+            }
+        };
+
+        // 点击遮罩层关闭弹窗
+        document.querySelectorAll('.modal-mask').forEach(mask => {
+            mask.onclick = function(e) {
+                if (e.target === this) closeModal(this.id);
+            };
+        });
+
+        // 定时检查当前课程
+        setInterval(() => {
+            markCurrentCourse();
+            checkReminders();
+        }, 30000);
+    });
+
+    // 更新周数显示
+    function updateWeekText() {
+        document.getElementById('current-week-text').textContent = `第${currentWeek}周`;
+    }
+
+    // 加载学期设置
+    function loadSemesterSetting() {
+        axios.get('/api/semester/setting')
+            .then(res => {
+                semesterStartDate = res.data.data.start_date;
+                document.getElementById('semester-start-date').value = semesterStartDate;
+                calculateCurrentWeek();
+                updateWeekText();
+            })
+            .catch(err => {
+                console.error('加载学期设置失败：', err);
+                // 使用默认日期
+                const today = new Date();
+                let defaultYear = today.getFullYear();
+                if (today.getMonth() < 8) {
+                    defaultYear -= 1;
+                }
+                semesterStartDate = `${defaultYear}-09-01`;
+                document.getElementById('semester-start-date').value = semesterStartDate;
+            });
+    }
+
+    // 保存学期设置
+    function saveSemesterSetting() {
+        const startDate = document.getElementById('semester-start-date').value;
+        axios.post('/api/semester/setting', { start_date: startDate })
+            .then(res => {
+                alert(res.data.msg);
+                closeModal('semester-modal');
+                loadSemesterSetting();
+                updateHeaderDates(currentWeek);
+                loadCourses(currentWeek);
+            })
+            .catch(err => {
+                alert('保存失败：' + (err.response?.data?.msg || err.message));
+            });
+    }
+
+    // 计算当前周数
+    function calculateCurrentWeek() {
+        if (!semesterStartDate) return;
+
+        const today = new Date();
+        const start = new Date(semesterStartDate);
+        const timeDiff = today - start;
+        const daysDiff = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
+        currentWeek = max(1, min(MAX_WEEKS, Math.floor(daysDiff / 7) + 1));
+    }
+
+    // 计算周日期
+    function getWeekDates(week) {
+        week = max(1, min(MAX_WEEKS, week));
+
+        let start;
+        if (semesterStartDate) {
+            start = new Date(semesterStartDate);
+        } else {
+            const today = new Date();
+            start = new Date(today.getFullYear(), 8, 1);
+            if (today.getMonth() < 8) {
+                start = new Date(today.getFullYear() - 1, 8, 1);
+            }
+        }
+
+        const firstWeekMonday = new Date(start);
+        firstWeekMonday.setDate(start.getDate() - (start.getDay() || 7) + 1);
+
+        const currentWeekMonday = new Date(firstWeekMonday);
+        currentWeekMonday.setDate(firstWeekMonday.getDate() + (week - 1) * 7);
+
+        const dates = [];
+        const todayDate = new Date().toDateString();
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(currentWeekMonday);
+            date.setDate(currentWeekMonday.getDate() + i);
+            dates.push({
+                text: `${date.getMonth() + 1}/${date.getDate()}`,
+                isToday: date.toDateString() === todayDate,
+                weekday: i + 1
+            });
+        }
+        return dates;
+    }
+
+    // 更新表头日期
+    function updateHeaderDates(week) {
+        const dates = getWeekDates(week);
+
+        document.querySelectorAll('.grid-header.weekday').forEach(el => {
+            el.classList.remove('today');
+        });
+
+        for (let i = 1; i <= 7; i++) {
+            const dateInfo = dates[i - 1];
+            document.getElementById(`date-${i}`).textContent = dateInfo.text;
+            const weekdayEl = document.getElementById(`weekday-${i}`);
+            if (dateInfo.isToday) {
+                weekdayEl.classList.add('today');
+            }
+        }
+    }
+
+    // 加载当前用户的作息类型
+    function loadCurrentScheduleType() {
+        axios.get('/api/user/schedule-type')
+            .then(res => {
+                const scheduleType = res.data.data.type;
+                document.getElementById(`${scheduleType}-schedule`).checked = true;
+            })
+            .catch(err => {
+                console.error('加载作息类型失败：', err);
+                document.getElementById('spring-schedule').checked = true; // 默认选春季
+            });
+    }
+
+    // 保存作息类型并刷新课表
+    function saveScheduleType() {
+        const selectedType = document.querySelector('input[name="schedule-type"]:checked').value;
+        axios.post('/api/user/schedule-type', { schedule_type: selectedType })
+            .then(res => {
+                alert(res.data.msg);
+                closeModal('schedule-type-modal');
+                loadCourses(currentWeek); // 重新加载课表，更新节次时间
+            })
+            .catch(err => {
+                alert('保存失败：' + (err.response?.data?.msg || err.message));
+            });
+    }
+
+    // 渲染节次时间
+    function renderSectionTimes() {
+        for (let i = 1; i <= 12; i++) {
+            const timeEl = document.getElementById(`section-time-${i}`);
+            if (timeEl && sectionTimes[i]) {
+                timeEl.textContent = sectionTimes[i];
+            }
+        }
+    }
+
+    // 加载课程
+    function loadCourses(week) {
+        document.querySelectorAll('.course-block').forEach(block => block.remove());
+        axios.get(`/api/schedules/week/${week}`)
+            .then(res => {
+                allCourses = res.data.data;
+                sectionTimes = res.data.section_times; // 获取当前作息的节次时间
+                renderSectionTimes(); // 动态渲染节次时间
+                allCourses.forEach(course => renderCourseBlock(course));
+                markCurrentCourse();
+            })
+            .catch(err => {
+                alert('加载课表失败：' + (err.response?.data?.msg || err.message));
+            });
+    }
+
+    // 加载所有课程
+    function loadAllCourses() {
+        axios.get(`/api/schedules/week/${currentWeek}`)
+            .then(res => {
+                const courses = res.data.data;
+                const courseSelect = document.getElementById('task-course-id');
+                courseSelect.innerHTML = '<option value="">请选择课程</option>';
+
+                courses.forEach(course => {
+                    const option = document.createElement('option');
+                    option.value = course.id;
+                    option.textContent = course.course_name;
+                    courseSelect.appendChild(option);
+                });
+            })
+            .catch(err => {
+                console.error('加载课程列表失败：', err);
+            });
+    }
+
+    // 渲染课程块
+    function renderCourseBlock(course) {
+        const grid = document.getElementById('schedule-grid');
+        const sectionStart = parseInt(course.section_start);
+        const sectionEnd = parseInt(course.section_end);
+        const weekday = parseInt(course.weekday);
+
+        // 计算课程块位置和尺寸
+        const cellWidth = 100 / 8; // 8列（1列节次 + 7列星期）
+        const cellHeight = 100 / 13; // 13行（1行表头 + 12行节次）
+
+        const top = (cellHeight * sectionStart) + '%';
+        const left = (cellWidth * weekday) + '%';
+        const height = (cellHeight * (sectionEnd - sectionStart + 1)) - 2 + '%'; // 减2px边框
+        const width = cellWidth - 2 + '%'; // 减2px边框
+
+        // 创建课程块元素
+        const courseBlock = document.createElement('div');
+        courseBlock.className = 'course-block';
+        courseBlock.dataset.id = course.id;
+        courseBlock.style.top = top;
+        courseBlock.style.left = left;
+        courseBlock.style.height = height;
+        courseBlock.style.width = width;
+        courseBlock.style.backgroundColor = course.color;
+
+        // 课程内容
+        courseBlock.innerHTML = `
+            <div class="name">${course.course_name}</div>
+            <div class="info">${course.location}</div>
+            <div class="info">${course.teacher}</div>
+            <div class="info">${course.class_time}</div>
+        `;
+
+        // 课程块点击事件（右键/长按）
+        courseBlock.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            showCourseMenu(e, course.id);
+        });
+
+        // 左键点击打开作业管理
+        courseBlock.addEventListener('click', function() {
+            openHomeworkModal(course.id, course.course_name);
+        });
+
+        grid.appendChild(courseBlock);
+    }
+
+    // 标记当前正在上的课程
+    function markCurrentCourse() {
+        const now = new Date();
+        const hour = now.getHours();
+        const minute = now.getMinutes();
+        const weekday = now.getDay() || 7; // 周日为7
+
+        // 移除所有当前课程标记
+        document.querySelectorAll('.course-block.current').forEach(block => {
+            block.classList.remove('current');
+        });
+
+        // 检查每个课程是否正在进行
+        allCourses.forEach(course => {
+            if (parseInt(course.weekday) !== weekday) return;
+
+            // 解析课程时间
+            const timeParts = course.class_time.split('-');
+            if (timeParts.length < 2) return;
+
+            const startTime = timeParts[0].split(':');
+            const endTime = timeParts[1].split(':');
+
+            const startHour = parseInt(startTime[0]);
+            const startMin = parseInt(startTime[1] || 0);
+            const endHour = parseInt(endTime[0]);
+            const endMin = parseInt(endTime[1] || 0);
+
+            // 转换为分钟数
+            const nowMin = hour * 60 + minute;
+            const startMinTotal = startHour * 60 + startMin;
+            const endMinTotal = endHour * 60 + endMin;
+
+            // 如果当前时间在课程时间段内
+            if (nowMin >= startMinTotal && nowMin <= endMinTotal) {
+                const courseBlock = document.querySelector(`.course-block[data-id="${course.id}"]`);
+                if (courseBlock) {
+                    courseBlock.classList.add('current');
+                }
+            }
+        });
+    }
+
+    // 显示课程操作菜单
+    function showCourseMenu(e, courseId) {
+        // 移除现有菜单
+        document.querySelectorAll('.course-menu').forEach(menu => menu.remove());
+
+        // 创建菜单
+        const menu = document.createElement('div');
+        menu.className = 'course-menu';
+        menu.style.position = 'absolute';
+        menu.style.top = `${e.clientY}px`;
+        menu.style.left = `${e.clientX}px`;
+
+        // 菜单内容
+        menu.innerHTML = `
+            <button class="edit" onclick="editCourse(${courseId})">编辑课程</button>
+            <button onclick="openHomeworkModal(${courseId})">作业管理</button>
+            <button class="del" onclick="deleteCourse(${courseId})">删除课程</button>
+        `;
+
+        document.body.appendChild(menu);
+
+        // 点击其他区域关闭菜单
+        const closeMenu = function() {
+            menu.remove();
+            document.removeEventListener('click', closeMenu);
+        };
+
+        setTimeout(() => {
+            document.addEventListener('click', closeMenu);
+        }, 100);
+    }
+
+    // 打开作业管理弹窗
+    function openHomeworkModal(scheduleId, courseName) {
+        document.getElementById('homework-schedule-id').value = scheduleId;
+        document.getElementById('homework-modal-title').textContent = `${courseName || '课程'}作业管理`;
+        resetHomeworkForm();
+        loadHomeworks(scheduleId);
+        openModal('homework-modal');
+    }
+
+    // 加载课程作业
+    function loadHomeworks(scheduleId) {
+        axios.get(`/api/schedules/${scheduleId}/homeworks`)
+            .then(res => {
+                const homeworks = res.data.data;
+                const homeworkList = document.getElementById('homework-list');
+
+                if (homeworks.length === 0) {
+                    homeworkList.innerHTML = '<div class="no-data">暂无作业</div>';
+                    return;
+                }
+
+                homeworkList.innerHTML = '';
+                homeworks.forEach(hw => {
+                    const hwItem = document.createElement('div');
+                    hwItem.className = `homework-item ${hw.is_completed ? 'completed' : ''}`;
+                    hwItem.innerHTML = `
+                        <div class="info">
+                            <div>${hw.content}</div>
+                            <div class="deadline">截止：${formatDateTime(hw.deadline)}</div>
+                        </div>
+                        <div class="ops">
+                            <button class="edit" onclick="editHomework(${hw.id})"><i class="fa fa-edit"></i></button>
+                            <button class="del" onclick="deleteHomework(${hw.id})"><i class="fa fa-trash"></i></button>
+                        </div>
+                    `;
+                    homeworkList.appendChild(hwItem);
+                });
+            })
+            .catch(err => {
+                console.error('加载作业失败：', err);
+                document.getElementById('homework-list').innerHTML = '<div class="no-data">加载失败</div>';
+            });
+    }
+
+    // 加载所有作业/任务
+    function loadAllHomeworks(showAll = false) {
+        axios.get('/api/homeworks/all')
+            .then(res => {
+                allHomeworks = res.data.data;
+                const homeworkList = document.getElementById('all-homework-list');
+
+                if (allHomeworks.length === 0) {
+                    homeworkList.innerHTML = '<div class="no-data">暂无作业/任务</div>';
+                    return;
+                }
+
+                homeworkList.innerHTML = '';
+                allHomeworks.forEach(hw => {
+                    const hwItem = document.createElement('div');
+                    hwItem.className = `homework-item ${hw.is_completed ? 'completed' : ''}`;
+                    hwItem.innerHTML = `
+                        <div class="info">
+                            <div>${hw.content}</div>
+                            <div class="course">${hw.course_name}</div>
+                            <div class="deadline">截止：${formatDateTime(hw.deadline)}</div>
+                        </div>
+                        <div class="ops">
+                            <button class="edit" onclick="editTask(${hw.id})"><i class="fa fa-edit"></i></button>
+                            <button class="del" onclick="deleteHomework(${hw.id})"><i class="fa fa-trash"></i></button>
+                        </div>
+                    `;
+                    homeworkList.appendChild(hwItem);
+                });
+            })
+            .catch(err => {
+                console.error('加载所有作业失败：', err);
+                document.getElementById('all-homework-list').innerHTML = '<div class="no-data">加载失败</div>';
+            });
+    }
+
+    // 格式化日期时间
+    function formatDateTime(datetimeStr) {
+        const date = new Date(datetimeStr);
+        return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+    }
+
+    // 重置课程表单
+    function resetCourseForm() {
+        document.getElementById('course-form').reset();
+        document.getElementById('course-id').value = '';
+        document.getElementById('color').value = '#4285F4';
+    }
+
+    // 重置作业表单
+    function resetHomeworkForm() {
+        document.getElementById('homework-form').reset();
+        document.getElementById('homework-id').value = '';
+        // 设置默认截止时间为1天后
+        const defaultDeadline = new Date();
+        defaultDeadline.setDate(defaultDeadline.getDate() + 1);
+        document.getElementById('homework-deadline').value = defaultDeadline.toISOString().slice(0, 16);
+    }
+
+    // 重置任务表单
+    function resetTaskForm() {
+        document.getElementById('task-form').reset();
+        document.getElementById('task-id').value = '';
+        // 设置默认截止时间为1天后
+        const defaultDeadline = new Date();
+        defaultDeadline.setDate(defaultDeadline.getDate() + 1);
+        document.getElementById('task-deadline').value = defaultDeadline.toISOString().slice(0, 16);
+        document.getElementById('course-select-group').style.display = 'block';
+    }
+
+    // 隐藏任务表单
+    function hideTaskForm() {
+        document.getElementById('task-form').style.display = 'none';
+        resetTaskForm();
+    }
+
+    // 保存课程
+    function saveCourse() {
+        const courseId = document.getElementById('course-id').value;
+        const courseData = {
+            course_name: document.getElementById('course_name').value,
+            weekday: document.getElementById('weekday').value,
+            section: document.getElementById('section').value,
+            class_time: document.getElementById('class_time').value,
+            week_range: document.getElementById('week_range').value,
+            repeat_type: document.getElementById('repeat_type').value,
+            location: document.getElementById('location').value,
+            teacher: document.getElementById('teacher').value,
+            color: document.getElementById('color').value
+        };
+
+        let request;
+        if (courseId) {
+            // 编辑课程
+            request = axios.put(`/api/schedules/${courseId}`, courseData);
+        } else {
+            // 添加课程
+            request = axios.post('/api/schedules', courseData);
+        }
+
+        request.then(res => {
+            alert(res.data.msg);
+            closeModal('course-modal');
+            loadCourses(currentWeek);
+            loadAllCourses(); // 更新课程列表
+        }).catch(err => {
+            alert('操作失败：' + (err.response?.data?.msg || err.message));
+        });
+    }
+
+    // 编辑课程
+    function editCourse(courseId) {
+        const course = allCourses.find(c => c.id === courseId);
+        if (!course) return;
+
+        document.getElementById('course-id').value = course.id;
+        document.getElementById('course_name').value = course.course_name;
+        document.getElementById('weekday').value = course.weekday;
+        document.getElementById('section').value = course.section;
+        document.getElementById('class_time').value = course.class_time;
+        document.getElementById('week_range').value = course.week_range;
+        document.getElementById('repeat_type').value = course.repeat_type;
+        document.getElementById('location').value = course.location;
+        document.getElementById('teacher').value = course.teacher;
+        document.getElementById('color').value = course.color;
+
+        document.getElementById('course-modal-title').textContent = '编辑课程';
+        openModal('course-modal');
+    }
+
+    // 删除课程
+    function deleteCourse(courseId) {
+        if (!confirm('确定要删除该课程吗？删除后关联的作业也会被删除！')) return;
+
+        axios.delete(`/api/schedules/${courseId}`)
+            .then(res => {
+                alert(res.data.msg);
+                loadCourses(currentWeek);
+                loadAllCourses(); // 更新课程列表
+                loadAllHomeworks(); // 更新作业列表
+            })
+            .catch(err => {
+                alert('删除失败：' + (err.response?.data?.msg || err.message));
+            });
+    }
+
+    // 保存作业
+    function saveHomework() {
+        const homeworkId = document.getElementById('homework-id').value;
+        const scheduleId = document.getElementById('homework-schedule-id').value;
+        const homeworkData = {
+            schedule_id: scheduleId,
+            content: document.getElementById('homework-content').value,
+            deadline: document.getElementById('homework-deadline').value,
+            is_completed: false,
+            task_type: document.getElementById('homework-task-type').value
+        };
+
+        let request;
+        if (homeworkId) {
+            // 编辑作业
+            request = axios.put(`/api/homeworks/${homeworkId}`, homeworkData);
+        } else {
+            // 添加作业
+            request = axios.post('/api/homeworks', homeworkData);
+        }
+
+        request.then(res => {
+            alert(res.data.msg);
+            resetHomeworkForm();
+            loadHomeworks(scheduleId);
+            loadAllHomeworks(); // 更新总览
+        }).catch(err => {
+            alert('操作失败：' + (err.response?.data?.msg || err.message));
+        });
+    }
+
+    // 保存任务/作业（总览）
+    function saveTask() {
+        const taskId = document.getElementById('task-id').value;
+        const taskData = {
+            schedule_id: document.getElementById('task-type').value === 'homework' ? document.getElementById('task-course-id').value : null,
+            content: document.getElementById('task-content').value,
+            deadline: document.getElementById('task-deadline').value,
+            is_completed: document.getElementById('task-is-completed').value === 'true',
+            task_type: document.getElementById('task-type').value
+        };
+
+        let request;
+        if (taskId) {
+            // 编辑任务
+            request = axios.put(`/api/homeworks/${taskId}`, taskData);
+        } else {
+            // 添加任务
+            request = axios.post('/api/homeworks', taskData);
+        }
+
+        request.then(res => {
+            alert(res.data.msg);
+            hideTaskForm();
+            loadAllHomeworks(); // 更新总览
+        }).catch(err => {
+            alert('操作失败：' + (err.response?.data?.msg || err.message));
+        });
+    }
+
+    // 编辑作业
+    function editHomework(homeworkId) {
+        // 从所有作业中查找
+        let homework = null;
+        if (allHomeworks.length > 0) {
+            homework = allHomeworks.find(hw => hw.id === homeworkId);
+        }
+
+        if (!homework) {
+            // 如果没找到，单独获取
+            axios.get(`/api/homeworks/${homeworkId}`).then(res => {
+                homework = res.data.data;
+                fillHomeworkForm(homework);
+            }).catch(err => {
+                alert('加载作业失败：' + err.message);
+            });
+            return;
+        }
+
+        fillHomeworkForm(homework);
+    }
+
+    // 编辑任务（总览）
+    function editTask(taskId) {
+        const task = allHomeworks.find(hw => hw.id === taskId);
+        if (!task) return;
+
+        document.getElementById('task-id').value = task.id;
+        document.getElementById('task-type').value = task.task_type;
+        document.getElementById('task-content').value = task.content;
+        document.getElementById('task-deadline').value = task.deadline.slice(0, 16);
+        document.getElementById('task-is-completed').value = task.is_completed ? 'true' : 'false';
+
+        // 课程选择
+        if (task.task_type === 'homework') {
+            document.getElementById('course-select-group').style.display = 'block';
+            document.getElementById('task-course-id').value = task.schedule_id || '';
+        } else {
+            document.getElementById('course-select-group').style.display = 'none';
+        }
+
+        document.getElementById('task-form').style.display = 'block';
+        document.getElementById('task-form').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 填充作业表单
+    function fillHomeworkForm(homework) {
+        document.getElementById('homework-id').value = homework.id;
+        document.getElementById('homework-content').value = homework.content;
+        document.getElementById('homework-deadline').value = homework.deadline.slice(0, 16);
+        document.getElementById('homework-task-type').value = homework.task_type || 'homework';
+
+        // 滚动到表单
+        document.getElementById('homework-form').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 删除作业/任务
+    function deleteHomework(homeworkId) {
+        if (!confirm('确定要删除该作业/任务吗？')) return;
+
+        axios.delete(`/api/homeworks/${homeworkId}`)
+            .then(res => {
+                alert(res.data.msg);
+                // 更新作业列表
+                const scheduleId = document.getElementById('homework-schedule-id').value;
+                if (scheduleId) {
+                    loadHomeworks(scheduleId);
+                }
+                loadAllHomeworks(); // 更新总览
+            })
+            .catch(err => {
+                alert('删除失败：' + (err.response?.data?.msg || err.message));
+            });
+    }
+
+    // 打开弹窗
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        const modalContent = document.getElementById(`${modalId}-content`);
+
+        modal.style.display = 'flex';
+        setTimeout(() => {
+            modalContent.classList.add('show');
+        }, 10);
+
+        // 禁止背景滚动
+        document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭弹窗
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        const modalContent = document.getElementById(`${modalId}-content`);
+
+        modalContent.classList.remove('show');
+        setTimeout(() => {
+            modal.style.display = 'none';
+            // 恢复背景滚动
+            document.body.style.overflow = '';
+        }, 200);
+    }
+
+    // 检查作业提醒
+    function checkReminders() {
+        const now = new Date();
+        const remindTime = 24 * 60 * 60 * 1000; // 24小时内
+
+        allHomeworks.forEach(hw => {
+            if (hw.is_completed) return;
+
+            const deadline = new Date(hw.deadline);
+            const diff = deadline - now;
+
+            // 如果截止时间在24小时内，且还没有提醒过
+            if (diff > 0 && diff <= remindTime && !hw.reminded) {
+                hw.reminded = true; // 标记已提醒
+                alert(`【作业提醒】\n${hw.course_name}：${hw.content}\n将在24小时内截止（${formatDateTime(hw.deadline)})`);
+            }
+        });
+    }
+</script>
+{% endblock %}
